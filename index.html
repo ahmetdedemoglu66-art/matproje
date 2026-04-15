@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matematik Projesi - Kolay Euler</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --primary: #6366f1; --success: #22c55e; --danger: #ef4444; --text: #f8fafc; }
+        * { box-sizing: border-box; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+
+        #intro-screen {
+            position: fixed; inset: 0; background: radial-gradient(circle, #1e293b, #0f172a);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center;
+        }
+
+        #game-screen { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
+        
+        .panel { 
+            background: var(--card); padding: 15px; border-radius: 15px; 
+            width: 100%; max-width: 500px; text-align: center; margin-bottom: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+
+        .canvas-area { width: 100%; max-width: 500px; height: 50vh; background: white; border-radius: 15px; position: relative; border: 3px solid #334155; }
+        canvas { width: 100%; height: 100%; cursor: pointer; border-radius: 12px; }
+
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.2s; }
+        .btn-blue { background: var(--primary); color: white; }
+        .btn-green { background: var(--success); color: white; }
+        .btn-reset { background: #475569; color: white; grid-column: span 2; margin-top: 5px; }
+
+        #overlay {
+            position: fixed; inset: 0; display: none; flex-direction: column; 
+            justify-content: center; align-items: center; z-index: 200; text-align: center; padding: 30px;
+            backdrop-filter: blur(8px);
+        }
+        .msg-box { background: rgba(0,0,0,0.6); padding: 25px; border-radius: 20px; border: 2px solid white; }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen">
+        <h3 style="color: var(--primary); letter-spacing: 3px; margin-bottom: 0;">MATEMATİK PROJESİ</h3>
+        <h1 style="font-size: 2.5rem; margin: 10px 0;">Euler Analizi</h1>
+        <button class="btn btn-blue" style="padding: 15px 40px; border-radius: 30px;" onclick="start()">BAŞLAT 🚀</button>
+    </div>
+
+    <div id="game-screen">
+        <div class="panel">
+            <div id="q-num" style="font-weight: bold; color: var(--primary); margin-bottom: 5px;">Soru 1</div>
+            <div class="btn-group">
+                <button class="btn btn-green" onclick="check('döngü')">Euler Döngüsü</button>
+                <button class="btn btn-green" onclick="check('yol')">Euler Yolu</button>
+                <button class="btn btn-reset" onclick="resetEdges()">Çizgileri Temizle</button>
+            </div>
+        </div>
+        <div class="canvas-area"><canvas id="c"></canvas></div>
+        <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 10px;">Noktaları birleştir ve yapıyı tahmin et!</p>
+    </div>
+
+    <div id="overlay">
+        <div class="msg-box">
+            <h1 id="fb-title" style="font-size: 3rem; margin: 0;"></h1>
+            <p id="fb-msg" style="font-size: 1.2rem; margin: 15px 0;"></p>
+            <button class="btn btn-blue" onclick="next()">Sonraki Soru →</button>
+        </div>
+    </div>
+
+    <script>
+        const c = document.getElementById('c'), ctx = c.getContext('2d');
+        let nodes = [], edges = [], sel = null, qCount = 1;
+
+        function start() {
+            document.getElementById('intro-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+            resize();
+            newQ();
+        }
+
+        function resize() {
+            c.width = c.offsetWidth;
+            c.height = c.offsetHeight;
+            draw();
+        }
+
+        function newQ() {
+            nodes = []; edges = []; sel = null;
+            const count = 4 + Math.floor(Math.random() * 2); // 4-5 nokta (Daha kolay)
+            for(let i=0; i<count; i++) {
+                nodes.push({
+                    x: 50 + Math.random()*(c.width-100),
+                    y: 50 + Math.random()*(c.height-100),
+                    id: i
+                });
+            }
+            document.getElementById('q-num').innerText = "Soru " + qCount;
+            draw();
+        }
+
+        c.addEventListener('mousedown', e => {
+            const r = c.getBoundingClientRect();
+            const x = e.clientX - r.left, y = e.clientY - r.top;
+            let n = nodes.find(node => Math.hypot(node.x-x, node.y-y) < 25);
+            if(n) {
+                if(sel && sel !== n) {
+                    if(!edges.find(edge => (edge.u===sel && edge.v===n) || (edge.v===sel && edge.u===n)))
+                        edges.push({u:sel, v:n});
+                    sel = null;
+                } else sel = n;
+                draw();
+            }
+        });
+
+        function draw() {
+            ctx.clearRect(0,0,c.width,c.height);
+            edges.forEach(e => {
+                ctx.beginPath(); ctx.moveTo(e.u.x, e.u.y); ctx.lineTo(e.v.x, e.v.y);
+                ctx.strokeStyle = "#334155"; ctx.lineWidth = 5; ctx.stroke();
+            });
+            nodes.forEach(n => {
+                const deg = edges.filter(e => e.u===n || e.v===n).length;
+                ctx.beginPath(); ctx.arc(n.x, n.y, 20, 0, 7);
+                ctx.fillStyle = (n===sel) ? "#fbbf24" : (deg%2===0 && deg>0 ? "#22c55e" : (deg===0 ? "#cbd5e1" : "#ef4444"));
+                ctx.fill(); ctx.stroke();
+                ctx.fillStyle = "white"; ctx.font = "bold 16px Arial"; ctx.textAlign="center";
+                ctx.fillText(deg, n.x, n.y+6);
+            });
+        }
+
+        function check(choice) {
+            if(edges.length === 0) return;
+            const degs = nodes.map(n => edges.filter(e => e.u===n || e.v===n).length);
+            const odds = degs.filter(d => d%2 !== 0).length;
+            const ans = (odds===0) ? 'döngü' : (odds===2 ? 'yol' : 'yok');
+            
+            const over = document.getElementById('overlay');
+            const tit = document.getElementById('fb-title');
+            const msg = document.getElementById('fb-msg');
+
+            over.style.display = 'flex';
+            if(choice === ans) {
+                over.style.backgroundColor = "rgba(34, 197, 94, 0.9)";
+                tit.innerText = "DOĞRU! ✅";
+                msg.innerText = "Harikasın! Euler kuralını tam on ikiden vurdun.";
+            } else {
+                over.style.backgroundColor = "rgba(239, 68, 68, 0.9)";
+                tit.innerText = "DİKKAT! ❌";
+                msg.innerHTML = `Bu yapı bir <b>${ans.toUpperCase()}</b>. <br> Çünkü ekranda <b>${odds}</b> tane kırmızı (tek) nokta var.`;
+            }
+        }
+
+        function resetEdges() { edges = []; draw(); }
+        function next() { qCount++; document.getElementById('overlay').style.display='none'; newQ(); }
+    </script>
+</body>
+</html>
